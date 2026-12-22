@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Smoke test for the autodoro session-end state machine + defenses.
-# Reproduces the relevant section of autodoro.sh and drives it with
-# scripted DELAY_COUNT values, asserting expected transitions.
+# Smoke test for the session-end state machine, run on a copy of the state
+# functions in autodoro.sh with scripted DELAY_COUNT values.
 
 set -euo pipefail
 
@@ -84,8 +83,6 @@ _on_session_end() {
     _save_state
 }
 
-# --- Helpers ---
-
 skip_disabled() {
     [ "$PENALTY_REMAINING" -gt 0 ] || [ "$DELAY_COUNT" -ge "$MAX_DELAYS" ]
 }
@@ -112,7 +109,6 @@ reset_state() {
     rm -f "$STATE_FILE"
 }
 
-# --- Scenario A: maxed × 2 → penalty × 2 → restored ---
 echo "=== Scenario A: maxed × 2 → penalty × 2 → restored ==="
 session "1 (max)" 2
 assert_eq "A1.penalty" "$PENALTY_REMAINING" 0
@@ -128,7 +124,6 @@ DELAY_COUNT=0
 if skip_disabled; then echo "FAIL: skip should be enabled at start of session 5"; exit 1; fi
 echo "  ok skip enabled at start of session 5"
 
-# --- Scenario B: streak reset by a good session ---
 echo "=== Scenario B: streak reset by a non-max session ==="
 reset_state
 session "B1 (max)" 2
@@ -138,7 +133,6 @@ assert_eq "B2.streak" "$CONSEC_MAX_SKIP_SESSIONS" 0
 session "B3 (max)" 2
 assert_eq "B3.streak" "$CONSEC_MAX_SKIP_SESSIONS" 1
 
-# --- Scenario C: state persistence across restart ---
 echo "=== Scenario C: persistence ==="
 reset_state
 CONSEC_MAX_SKIP_SESSIONS=99
@@ -147,12 +141,10 @@ _save_state
 CONSEC_MAX_SKIP_SESSIONS=0
 PENALTY_REMAINING=0
 _load_state
-# C also exercises the load-time clamp: PENALTY_REMAINING was 99 but
-# config says PENALTY_AFTER_SESSIONS=2, so it must clamp to 2.
+# Load-time clamp: PENALTY_REMAINING=99 exceeds PENALTY_AFTER_SESSIONS=2.
 assert_eq "C.consec"    "$CONSEC_MAX_SKIP_SESSIONS" 99
 assert_eq "C.penalty_clamped" "$PENALTY_REMAINING" 2
 
-# --- Scenario D: PENALTY_AFTER_SESSIONS=0 clears stale penalty ---
 echo "=== Scenario D: throttle disabled mid-penalty drains state ==="
 reset_state
 PENALTY_AFTER_SESSIONS=2
@@ -165,7 +157,6 @@ assert_eq "D.penalty" "$PENALTY_REMAINING" 0
 assert_eq "D.streak"  "$CONSEC_MAX_SKIP_SESSIONS" 0
 PENALTY_AFTER_SESSIONS=2
 
-# --- Scenario E: torn state file (garbage values) ---
 echo "=== Scenario E: garbage state coerces to 0 ==="
 cat > "$STATE_FILE" <<EOF
 schema=1
@@ -178,7 +169,6 @@ _load_state
 assert_eq "E.consec_coerced"  "$CONSEC_MAX_SKIP_SESSIONS" 0
 assert_eq "E.penalty_coerced" "$PENALTY_REMAINING" 0
 
-# --- Scenario F: zero-byte state file (atomic-write crash window) ---
 echo "=== Scenario F: zero-byte state file ==="
 : > "$STATE_FILE"
 CONSEC_MAX_SKIP_SESSIONS=7
@@ -187,7 +177,6 @@ _load_state
 assert_eq "F.consec"  "$CONSEC_MAX_SKIP_SESSIONS" 7   # never touched (no records read)
 assert_eq "F.penalty" "$PENALTY_REMAINING" 2          # clamped by config ceiling
 
-# --- Scenario G: unknown schema wipes state ---
 echo "=== Scenario G: future-schema file is treated as untrusted ==="
 cat > "$STATE_FILE" <<EOF
 schema=99
@@ -200,7 +189,6 @@ _load_state
 assert_eq "G.consec"  "$CONSEC_MAX_SKIP_SESSIONS" 0
 assert_eq "G.penalty" "$PENALTY_REMAINING" 0
 
-# --- Scenario I: throttle disabled at load drains stranded penalty ---
 echo "=== Scenario I: PENALTY_AFTER_SESSIONS=0 at load drains stale state ==="
 reset_state
 PENALTY_AFTER_SESSIONS=2
@@ -215,14 +203,11 @@ assert_eq "I.penalty_drained" "$PENALTY_REMAINING" 0
 assert_eq "I.streak_drained"  "$CONSEC_MAX_SKIP_SESSIONS" 0
 PENALTY_AFTER_SESSIONS=2
 
-# --- Scenario H: atomic write survives interruption ---
 echo "=== Scenario H: atomic write — temp file never overwrites on crash ==="
 reset_state
 PENALTY_REMAINING=3
 _save_state
-# Simulate a partial follow-on save by writing an unfinished tmp and
-# verifying the state file isn't damaged. mktemp gives the temp dir,
-# so any abandoned tempfile is sibling to STATE_FILE.
+# Stands in for the temp file an interrupted save leaves next to STATE_FILE.
 echo "trash" > "$STATE_DIR/state.partial"
 prior_content="$(cat "$STATE_FILE")"
 ls "$STATE_DIR"/state.partial >/dev/null   # the tmp exists, untouched

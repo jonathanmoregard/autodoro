@@ -21,7 +21,6 @@ DEV_MODE      = '--dev' in args
 args          = [a for a in args if a != '--dev']
 duration_secs = int(args[0]) if args else 300
 
-# --- Audio ---
 def mute():
     subprocess.run(['pactl', 'set-sink-mute', '@DEFAULT_SINK@', '1'], capture_output=True)
 
@@ -33,13 +32,10 @@ open_btn_ref = [None]
 
 def on_timeout():
     if not DEV_MODE:
-        # Unmute BEFORE paplay so the gong is audible. paplay inherits
-        # the sink's mute state at playback time; playing into a muted
-        # sink is a silent no-op.
+        # Unmute before paplay: playing into a muted sink is silent.
         unmute()
         subprocess.Popen(['paplay', PING_SOUND])
     break_done[0] = True
-    # Swap input for an Open button
     instruction.set_markup('Break complete.')
     card.remove(entry)
     card.remove(error_label)
@@ -67,12 +63,10 @@ if not DEV_MODE:
 with open('/tmp/autodoro_blocker.pid', 'w') as f:
     f.write(str(os.getpid()))
 
-# --- Screen ---
 display = Gdk.Display.get_default()
 geo     = display.get_monitor(0).get_geometry()
 sw, sh  = geo.width, geo.height
 
-# --- CSS ---
 css = b"""
 * { font-family: "Ubuntu Sans", "Ubuntu", "Noto Sans", sans-serif; }
 
@@ -137,7 +131,6 @@ Gtk.StyleContext.add_provider_for_screen(
     Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
 )
 
-# --- Window ---
 win = Gtk.Window()
 win.set_decorated(False)
 win.set_keep_above(not DEV_MODE)
@@ -150,7 +143,6 @@ win.add(overlay)
 pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(IMAGE_PATH, sw, sh, False)
 overlay.add(Gtk.Image.new_from_pixbuf(pixbuf))
 
-# --- Timer card ---
 remaining = [duration_secs]
 
 timer_label = Gtk.Label()
@@ -174,11 +166,9 @@ def update_countdown():
 
 GLib.timeout_add(1000, update_countdown)
 
-# --- Card ---
 card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
 card.get_style_context().add_class('card')
 
-# Instruction with passphrase inline
 instruction = Gtk.Label()
 instruction.set_markup(
     'Type  <span foreground="#898e21" weight="bold">"I need to enter now"</span>  to return early.'
@@ -186,12 +176,10 @@ instruction.set_markup(
 instruction.set_justify(Gtk.Justification.LEFT)
 instruction.get_style_context().add_class('card-instruction')
 
-# Proper text entry with blinking cursor
 entry = Gtk.Entry()
 entry.set_placeholder_text("start typing…")
 entry.set_alignment(0)  # left-align text and cursor
 
-# Error label (hidden until needed)
 error_label = Gtk.Label(label="")
 error_label.get_style_context().add_class('error-label')
 error_label.set_halign(Gtk.Align.CENTER)
@@ -200,7 +188,6 @@ card.add(instruction)
 card.add(entry)
 card.add(error_label)
 
-# Stack both cards vertically, centered on screen
 cards_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
 cards_box.set_halign(Gtk.Align.CENTER)
 cards_box.set_valign(Gtk.Align.CENTER)
@@ -215,7 +202,6 @@ if not DEV_MODE:
     win.get_window().set_keep_above(True)
 entry.grab_focus()
 
-# --- Entry handlers ---
 def on_activate(widget):
     text = entry.get_text()
     if text == PASSPHRASE:
@@ -232,11 +218,9 @@ def on_activate(widget):
         GLib.timeout_add(1400, clear_error)
 
 def on_key_press(widget, event):
-    # Handle Enter at the window level so focus drift (fullscreen +
-    # keep_above can let the WM steal focus from Entry / Open button)
-    # doesn't strand the user with a popup the buttons can dismiss but
-    # the keyboard cannot. Window receives key-press-event regardless
-    # of which child holds focus.
+    # Enter is handled at window level: fullscreen + keep_above can let the
+    # WM steal focus from the Entry or Open button, and the window gets key
+    # presses whichever child has focus.
     if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
         if break_done[0]:
             on_early_exit()
@@ -254,13 +238,9 @@ entry.connect("activate", on_activate)
 win.connect("key-press-event", on_key_press)
 GLib.timeout_add_seconds(duration_secs, on_timeout)
 
-# --- Lock state ---
-# Exit blocker when the user unlocks the screen (locked -> unlocked
-# edge), so a manual lock/unlock dismisses the break. Watched via the
-# screensaver's ActiveChanged signal rather than forking
-# `cinnamon-screensaver-command -q` every second. DO_NOT_AUTO_START
-# matters: the name is D-Bus-activatable, and a status query must never
-# be the thing that starts a locker.
+# Exit when the screen is unlocked (locked -> unlocked edge), so a manual
+# lock/unlock dismisses the break. DO_NOT_AUTO_START: the screensaver name is
+# D-Bus-activatable, and a status query must never start a locker.
 locked = [False]
 
 def on_screensaver_active(now_locked):
@@ -294,13 +274,9 @@ try:
 except GLib.Error as e:
     print(f'autodoro_blocker: screensaver watch unavailable: {e.message}', file=sys.stderr)
 
-# --- Focus ---
-# Cinnamon's WM can strand keyboard focus elsewhere — the blocker stays
-# visible (keep_above + fullscreen) but key presses go to the focused
-# window. Re-present on the focus-lost edge, debounced, with a real X
-# server timestamp, rate-capped, and never while locked (PresentPolicy
-# has the why). Replaces a 500ms present_with_time(0) loop that fought
-# the locker for focus at 2 Hz.
+# Cinnamon's WM can strand keyboard focus elsewhere while the blocker stays
+# visible. Re-present on the focus-lost edge, debounced, with a real X server
+# timestamp, rate-capped, and never while locked (see PresentPolicy).
 policy = PresentPolicy(DEV_MODE)
 pending_present = [None]
 cap_logged = [False]
@@ -325,12 +301,9 @@ def schedule_present(delay_ms):
     if pending_present[0] is None:
         pending_present[0] = GLib.timeout_add(delay_ms, present_if_needed)
 
-# The debounce must outlast a lock's own sequence: cinnamon-screensaver
-# grabs the keyboard first (which is what costs us focus), then builds
-# its stage, and only then emits ActiveChanged(True) from an idle
-# callback. A 250ms debounce reliably presented once into that gap,
-# over the arriving lock screen. 2s lets the signal land first; a
-# genuine focus steal just waits 2s before being undone.
+# Must outlast a lock's own sequence: cinnamon-screensaver grabs the keyboard
+# (costing focus) before it emits ActiveChanged(True), and a shorter debounce
+# presents over the arriving lock screen. A real focus steal waits 2s.
 FOCUS_LOST_DEBOUNCE_MS = 2000
 
 def on_is_active(w, _pspec):
@@ -343,9 +316,7 @@ schedule_present(500)
 try:
     Gtk.main()
 finally:
-    # Defense in depth: every quit path (Open click, Enter on Open,
-    # Escape from a fresh-typing entry, screensaver-unlock fallback)
-    # must restore audio. Centralizing here means we cannot leave the
-    # sink muted by adding a new exit shortcut later.
+    # Every quit path must restore audio; doing it here also covers exit paths
+    # added later.
     if not DEV_MODE:
         unmute()
