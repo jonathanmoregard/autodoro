@@ -13,14 +13,12 @@ unlock_secs     = int(sys.argv[2]) if len(sys.argv) > 2 else 3
 script_dir      = os.path.dirname(os.path.abspath(__file__))
 css_path        = os.path.join(script_dir, 'config', 'gtk-3.0', 'gtk.css')
 
-# --- Styling ---
 provider = Gtk.CssProvider()
 provider.load_from_path(css_path)
 
 screen = Gdk.Screen.get_default()
 Gtk.StyleContext.add_provider_for_screen(screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-# --- Dialog ---
 dialog = Gtk.Dialog(title="Autodoro")
 dialog.set_default_size(500, -1)
 dialog.set_keep_above(True)
@@ -45,7 +43,6 @@ dialog.get_content_area().add(label)
 dialog.show_all()
 dialog.get_window().set_keep_above(True)  # re-assert after window is realized
 
-# --- Timers ---
 def enable_delay(_):
     delay_btn.set_sensitive(True)
     return False
@@ -58,7 +55,6 @@ if unlock_secs >= 0:
     GLib.timeout_add(unlock_secs * 1000, enable_delay, None)
 GLib.timeout_add(timer_secs  * 1000, on_timeout,   None)
 
-# --- Run ---
 response = dialog.run()
 dialog.destroy()
 
