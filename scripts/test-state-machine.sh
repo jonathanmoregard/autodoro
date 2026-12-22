@@ -207,7 +207,7 @@ echo "=== Scenario H: atomic write — temp file never overwrites on crash ==="
 reset_state
 PENALTY_REMAINING=3
 _save_state
-# An abandoned temp file next to STATE_FILE must not damage it.
+# A temp file that an interrupted save left next to STATE_FILE.
 echo "trash" > "$STATE_DIR/state.partial"
 prior_content="$(cat "$STATE_FILE")"
 ls "$STATE_DIR"/state.partial >/dev/null   # the tmp exists, untouched

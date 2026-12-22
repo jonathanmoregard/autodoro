@@ -14,8 +14,8 @@ class PresentPolicy:
     """Should the blocker raise itself and take keyboard focus now?
 
     Asked after a debounce on each focus-lost edge and once after the window
-    maps, never on a timer. Never in `--dev` mode. Never while locked: the
-    locker must stay on top. Otherwise only while the window is inactive and
+    maps, never on a repeating timer. Never in `--dev` mode. Never while locked:
+    the locker must stay on top. Otherwise only while the window is inactive and
     within the rate cap.
     """
 

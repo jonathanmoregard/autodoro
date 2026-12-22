@@ -31,7 +31,8 @@ export AUTODORO_TEST_NOW=0
 WORK_TIME=1500
 POST_MEETING_TIME=900
 CHECK_INTERVAL=5
-# Any cap works for the boundary tests; Scenario H checks the shipped default.
+# Not the shipped default, which Scenario H checks. C and G are written around this
+# value, so change them with it.
 MAX_MEETING_PAUSE_SECS=10800
 ZENITY_PID=""
 POPUP_RESULT_FILE=""
