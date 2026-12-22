@@ -169,8 +169,9 @@ while true; do
         # mic stream a fresh cap window. Only releasing the stream clears it.
     fi
 
-    # A meeting is any named mic source-output where none of application.name, process
-    # binary and node.name contains a mic_exclude pattern (case-insensitive substring).
+    # A meeting is any named recording stream (source-output), including one that records
+    # a sink monitor, where none of application.name, process binary and node.name
+    # contains a mic_exclude pattern (case-insensitive substring).
     # --- BEGIN mic-detection ---
     # Extracted verbatim by scripts/test-mic-detection.sh. Keep the markers
     # and keep the block self-contained: inputs MIC_EXCLUDE_PATTERNS and

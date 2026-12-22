@@ -9,35 +9,21 @@ warning_threshold=60    # Show break popup when this many seconds remain
 check_interval=5        # Main loop poll interval
 delay_unlock_secs=3     # Seconds before the Delay button becomes clickable
 max_delays=2            # Max consecutive delays before forcing a break
-idle_pause_secs=300     # Pause timer when user idle longer than this (seconds)
+idle_pause_secs=300     # Idle this long (seconds) resets the work timer
 
-# Ceiling on how long a detected meeting may keep the timer paused.
-# A mic stream that is never released (a crashed app, a desktop applet
-# that taps the mic, a call left open overnight) otherwise pauses
-# autodoro indefinitely and silently — it has already cost multi-day
-# outages. Once the cap is reached the timer resumes and breaks are
-# enforced again even though the mic is still busy; the pause re-arms
-# as soon as the stream is released. Set to 0 for an unbounded pause.
-#
-# This is a per-meeting ceiling, not a running total: releasing the mic
-# ends the meeting, and the next one opens a fresh window. Back-to-back
-# meetings are therefore never capped, by design — the cap targets one
-# stream nobody releases, not a genuinely long day of calls.
+# Longest time one meeting may keep the timer paused, for mic streams that are never
+# released (a crashed app, a call left open overnight). At the cap the timer resumes
+# although the mic is busy. Releasing the mic starts a fresh window, so back-to-back
+# meetings never add up to the cap. 0 = no cap.
 max_meeting_pause_secs=21600   # 6 hours
 
-# Anti-procrastination throttle. If you max out the skip button
-# (max_delays uses) for `penalty_after_sessions` consecutive sessions,
-# the Delay button is disabled entirely for the next
-# `penalty_after_sessions` sessions before being restored. Set to 0
-# to disable the throttle.
+# Use all max_delays in this many sessions in a row, and the Delay button is disabled
+# for the same number of sessions. 0 = never.
 penalty_after_sessions=2
 
-# Mic sources to exclude from meeting detection.
-# Each pattern is matched as a case-insensitive substring against the
-# source-output's application.name, application.process.binary, and node.name
-# (as reported by `pactl list source-outputs`). If any excluded pattern matches
-# the source-output capturing the mic, it doesn't count as a meeting.
-# Add your own in ~/.config/autodoro/config — one mic_exclude line per pattern.
+# Apps whose recording streams do not count as a meeting, one mic_exclude line per
+# pattern. A pattern is a case-insensitive substring of application.name,
+# application.process.binary or node.name in `pactl list source-outputs`.
 # Example:
 # mic_exclude=whisper-writer
 # mic_exclude=arecord
